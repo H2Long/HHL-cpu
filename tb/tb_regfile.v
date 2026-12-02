@@ -1,9 +1,9 @@
 `timescale 1ns/1ps
 
-// 在本文件所在目录运行：
-// iverilog -g2005 -s tb_regfile -o /tmp/tb_regfile.vvp regfile.v tb_regfile.v
-// vvp /tmp/tb_regfile.vvp
-// gtkwave tb_regfile.vcd
+// 在项目根目录 risc-v-cpu/ 运行：
+// iverilog -g2005 -s tb_regfile -o /tmp/tb_regfile.vvp rtl/regfile.v tb/tb_regfile.v
+// (cd /tmp && vvp /tmp/tb_regfile.vvp)
+// gtkwave /tmp/tb_regfile.vcd
 module tb_regfile;
     reg clk;
     reg rst;
