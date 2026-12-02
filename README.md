@@ -4,8 +4,9 @@
 
 ```text
 risc-v-cpu/
+├── README.md              项目导航与运行命令（本文）
 ├── doc/                   学习文档、设计说明、执行计划
-│   ├── README.md          项目导航与运行命令（本文）
+│   ├── q&a.md             按日期整理的学习问答
 │   ├── 30-day-plan.md     30 天执行计划
 │   ├── regfile.md         寄存器堆
 │   ├── alu.md             算术逻辑单元
@@ -16,24 +17,27 @@ risc-v-cpu/
 │   ├── regfile.v
 │   ├── alu.v
 │   ├── imm_gen.v
-│   └── decoder.v
+│   ├── decoder.v
+│   └── if_id.v
 └── tb/                    测试平台、仅用于仿真的模型
     ├── tb_regfile.v
-    └── tb_decoder.v
+    ├── tb_decoder.v
+    └── tb_if_id.v
 ```
 
-新增模块的代码放到 `rtl/`，说明文档放到 `doc/`，测试文件放到 `tb/` 并使用 `tb_` 前缀。例如接下来由你编写 `rtl/if_id.v`，助手后续提供 `tb/tb_if_id.v`；这两个文件目前尚未创建。
+新增模块的代码放到 `rtl/`，说明文档放到 `doc/`，测试文件放到 `tb/` 并使用 `tb_` 前缀。例如已完成的 `rtl/if_id.v` 对应 `doc/if_id.md` 和 `tb/tb_if_id.v`。
 
 文档中单独提到 `alu.v` 等文件名时，RTL 默认位于 `rtl/`，`tb_*.v` 默认位于 `tb/`。命令中的路径都相对于项目根目录执行。
 
 ## 学习文档
 
-- [30 天执行计划](30-day-plan.md)
-- [寄存器堆](regfile.md)
-- [ALU](alu.md)
-- [立即数生成器](imm_gen.md)
-- [指令译码器](decoder.md)
-- [IF/ID 流水线寄存器](if_id.md)
+- [学习问答 Q&A](doc/q&a.md)
+- [30 天执行计划](doc/30-day-plan.md)
+- [寄存器堆](doc/regfile.md)
+- [ALU](doc/alu.md)
+- [立即数生成器](doc/imm_gen.md)
+- [指令译码器](doc/decoder.md)
+- [IF/ID 流水线寄存器](doc/if_id.md)
 
 ## 运行已有测试
 
