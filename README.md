@@ -12,17 +12,23 @@ risc-v-cpu/
 │   ├── alu.md             算术逻辑单元
 │   ├── imm_gen.md         立即数生成器
 │   ├── decoder.md         指令译码器
-│   └── if_id.md           IF/ID 流水线寄存器编写指导
+│   ├── if_id.md           IF/ID 流水线寄存器编写指导
+│   ├── pc_unit.md         PC 取指地址模块编写指导
+│   └── if_stage.md        取指模块功能与编写指导
 ├── rtl/                   可综合的 Verilog 模块
 │   ├── regfile.v
 │   ├── alu.v
 │   ├── imm_gen.v
 │   ├── decoder.v
-│   └── if_id.v
+│   ├── if_id.v
+│   ├── pc_unit.v
+│   └── if_stage.v
 └── tb/                    测试平台、仅用于仿真的模型
     ├── tb_regfile.v
     ├── tb_decoder.v
-    └── tb_if_id.v
+    ├── tb_if_id.v
+    ├── tb_pc_unit.v
+    └── tb_if_stage.v
 ```
 
 新增模块的代码放到 `rtl/`，说明文档放到 `doc/`，测试文件放到 `tb/` 并使用 `tb_` 前缀。例如已完成的 `rtl/if_id.v` 对应 `doc/if_id.md` 和 `tb/tb_if_id.v`。
@@ -38,6 +44,8 @@ risc-v-cpu/
 - [立即数生成器](doc/imm_gen.md)
 - [指令译码器](doc/decoder.md)
 - [IF/ID 流水线寄存器](doc/if_id.md)
+- [PC：记住下一次去哪里取指令](doc/pc_unit.md)
+- [取指模块：把地址换成真正的指令](doc/if_stage.md)
 
 ## 运行已有测试
 
@@ -68,6 +76,22 @@ gtkwave /tmp/tb_regfile.vcd
 iverilog -g2005 -s tb_decoder -o /tmp/tb_decoder.vvp rtl/decoder.v rtl/imm_gen.v rtl/alu.v tb/tb_decoder.v
 (cd /tmp && vvp /tmp/tb_decoder.vvp)
 ```
+
+PC 独立测试：
+
+```bash
+iverilog -g2005 -s tb_pc_unit -o /tmp/tb_pc_unit.vvp rtl/pc_unit.v tb/tb_pc_unit.v
+(cd /tmp && vvp /tmp/tb_pc_unit.vvp)
+```
+
+取指与 PC、IF/ID 连接测试：
+
+```bash
+iverilog -g2005 -s tb_if_stage -o /tmp/tb_if_stage.vvp rtl/pc_unit.v rtl/if_stage.v rtl/if_id.v tb/tb_if_stage.v
+(cd /tmp && vvp /tmp/tb_if_stage.vvp)
+```
+
+2026-12-05：PC 的 49 次检查通过；取指的 1848 次检查通过，共交出 29 条指令；已有 IF/ID 的 45 次检查复测通过。当前取指版本一次处理一条，尚未接入跳转取消、取指错误报告或完整 CPU。
 
 ## 本次目录整理的检查记录（2026-12-02）
 
