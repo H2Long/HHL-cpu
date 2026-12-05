@@ -12,37 +12,43 @@ module id_stage(
   input wire [4:0] wb_rd_addr_in,           // 现在要写入的寄存器编号
   input wire [31:0] wb_rd_data_in,          // 现在要写入的数据
 
-  output wire [31:0] pc_out,               // 当前指令的原地址
-  output wire [31:0] instr_out,            // 当前指令的机器码
-  output wire valid_out,                   // 1：输出包含一条有效指令
-  
-  
-  output wire [4:0] rs1_addr_out,          // 第一个源寄存器编号
-  output wire [4:0] rs2_addr_out,          // 第二个源寄存器编号
-  output wire [31:0] rs1_data_out,         // 第一个源寄存器读值
-  output wire [31:0] rs2_data_out,         // 第二个源寄存器读值
-  output wire rs1_used_out,                // 1：当前指令使用第一个源寄存器
-  output wire rs2_used_out,                // 1：当前指令使用第二个源寄存器
-  output wire [4:0] rd_addr_out,           // 当前指令将来的目的寄存器编号
-  output wire [31:0] imm_out,              // 扩展后的立即数
-  output wire [4:0] alu_op_out,            // ALU 运算类型
-  output wire alu_src2_imm_out,            // 1：选立即数；0：选第二个寄存器值
-  output wire reg_write_out,               // 1：当前指令将来需要写回
-  output wire illegal_out                  // 1：当前有效指令的编码不受支持
+  output reg [31:0] pc_out,                // 当前指令的原地址
+  output reg [31:0] instr_out,             // 当前指令的机器码
+  output reg valid_out,                    // 1：输出包含一条有效指令
+
+  output reg [4:0] rs1_addr_out,           // 第一个源寄存器编号
+  output reg [4:0] rs2_addr_out,           // 第二个源寄存器编号
+  output reg [31:0] rs1_data_out,          // 第一个源寄存器读值
+  output reg [31:0] rs2_data_out,          // 第二个源寄存器读值
+  output reg rs1_used_out,                 // 1：当前指令使用第一个源寄存器
+  output reg rs2_used_out,                 // 1：当前指令使用第二个源寄存器
+  output reg [4:0] rd_addr_out,            // 当前指令将来的目的寄存器编号
+  output reg [31:0] imm_out,               // 扩展后的立即数
+  output reg [4:0] alu_op_out,             // ALU 运算类型
+  output reg alu_src2_imm_out,             // 1：选立即数；0：选第二个寄存器值
+  output reg reg_write_out,                // 1：当前指令将来需要写回
+  output reg illegal_out                   // 1：当前有效指令的编码不受支持
 );
   wire [2:0] imm_type;
+  wire [4:0] dec_rs1_addr;
+  wire [4:0] dec_rs2_addr;
+  wire [4:0] dec_rd_addr;
+  wire [4:0] dec_alu_op;
   wire dec_rs1_used;
   wire dec_rs2_used;
   wire dec_alu_src2_imm;
   wire dec_reg_write;
   wire dec_illegal;
+  wire [31:0] reg_rs1_data;
+  wire [31:0] reg_rs2_data;
+  wire [31:0] imm_data;
 
   decoder u_decoder(
     .instr_in(instr_in),
-    .rs1_addr_out(rs1_addr_out),
-    .rs2_addr_out(rs2_addr_out),
-    .rd_addr_out(rd_addr_out),
-    .alu_op_out(alu_op_out),
+    .rs1_addr_out(dec_rs1_addr),
+    .rs2_addr_out(dec_rs2_addr),
+    .rd_addr_out(dec_rd_addr),
+    .alu_op_out(dec_alu_op),
     .imm_type_out(imm_type),
     .alu_src2_imm_out(dec_alu_src2_imm),
     .rs1_used_out(dec_rs1_used),
@@ -55,7 +61,7 @@ module id_stage(
     .rst(rst),
     .instr_in(instr_in),
     .imm_type_in(imm_type),
-    .imm_out(imm_out)
+    .imm_out(imm_data)
   );
 
   regfile u_regfile(
@@ -64,27 +70,33 @@ module id_stage(
     .we_in(wb_reg_write_in),
     .wdata_in(wb_rd_data_in),
     .waddr_in(wb_rd_addr_in),
-    .raddr1_in(rs1_addr_out),
-    .raddr2_in(rs2_addr_out),
-    .rdata1_out(rs1_data_out),
-    .rdata2_out(rs2_data_out)
+    .raddr1_in(dec_rs1_addr),
+    .raddr2_in(dec_rs2_addr),
+    .rdata1_out(reg_rs1_data),
+    .rdata2_out(reg_rs2_data)
   );
+
+  // 子模块输出先接内部 wire，再由组合块统一驱动 output reg。
   always@(*)begin
-  
-    //传递原地址和指令
+    // 传递原地址、指令及子模块结果，不增加流水线寄存器。
     pc_out = pc_in;
     instr_out = instr_in;
-    valid_out =(!rst) & valid_in;
+    valid_out = (!rst) && valid_in;
+    rs1_addr_out = dec_rs1_addr;
+    rs2_addr_out = dec_rs2_addr;
+    rd_addr_out = dec_rd_addr;
+    alu_op_out = dec_alu_op;
     
-    rs1_used_out = valid_out && (!dec_illegal) && dec_rs1_used;//控制线经过控制
+    rs1_data_out = reg_rs1_data;
+    rs2_data_out = reg_rs2_data;
+    imm_out = imm_data;
+
+    // 只有有效且合法的指令才启用执行控制，非法标志单独保留。
+    rs1_used_out = valid_out && (!dec_illegal) && dec_rs1_used;
     rs2_used_out = valid_out && (!dec_illegal) && dec_rs2_used;
     alu_src2_imm_out = valid_out && (!dec_illegal) && dec_alu_src2_imm;
     reg_write_out = valid_out && (!dec_illegal) && dec_reg_write;
     illegal_out = valid_out && dec_illegal;
-
-
-
   end
- 
 
 endmodule
