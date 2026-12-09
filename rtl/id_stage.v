@@ -86,7 +86,7 @@ module id_stage(
     rs2_addr_out = dec_rs2_addr;
     rd_addr_out = dec_rd_addr;
     alu_op_out = dec_alu_op;
-    
+
     rs1_data_out = reg_rs1_data;
     rs2_data_out = reg_rs2_data;
     imm_out = imm_data;
