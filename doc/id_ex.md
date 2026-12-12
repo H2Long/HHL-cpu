@@ -9,7 +9,7 @@ IF/ID → id_stage → [ id_ex ] → ex_stage（后续编写）
           准备信息     保存信息      选择操作数并调用 ALU
 ```
 
-本指南按现有 [id_stage.v](../rtl/id_stage.v) 的输出设计接口，沿用 [if_id.v](../rtl/if_id.v) 的同步复位和控制优先级。当前尚未建立 `rtl/id_ex.v`，本文用于指导你亲手编写；测试由助手负责。
+本指南按现有 [id_stage.v](../rtl/id_stage.v) 的输出设计接口，沿用 [if_id.v](../rtl/if_id.v) 的同步复位和控制优先级。当前 [id_ex.v](../rtl/id_ex.v) 已按你原有的 IF/ID 写法补全。本文用于对照理解或重新练习编写；测试由助手负责。
 
 ## 1. 先用地址 0 的指令说明为什么要保存
 
@@ -102,7 +102,7 @@ endmodule
 
 要求：只在上升沿决定清空、保持还是装入，而且同时出现多个要求时必须有明确顺序。
 
-将端口后面“待补：第 3 节”的注释替换成下面的外框；三个待补位置接下来逐一填入：
+将端口后面“待补：第 3 节”的注释替换成下面的外框；四个待补位置接下来逐一填入：
 
 ```verilog
 always@(posedge clk)begin
@@ -111,7 +111,7 @@ always@(posedge clk)begin
   end else if(flush_in)begin
     // 待补：第 5 节的清除赋值。
   end else if(hold_in)begin
-    // 时钟块不赋新值，全部输出继续保持。
+    // 待补：第 6 节的保持赋值。
   end else begin
     // 待补：第 7 节的正常装入。
   end
@@ -153,7 +153,7 @@ reg_write_out <= 1'b0;
 illegal_out <= 1'b0;
 ```
 
-这里使用 `<=`，表示在该上升沿完成保存更新。所有右边都是明确位宽的零。
+这里使用 `<=`，表示在该上升沿完成保存更新。片段把零的位宽明确写出；当前 RTL 沿用你写的 `<= 0`，赋给相应位宽的输出时同样会全部清零。
 
 清除 `valid_out` 表示这里没有待执行指令；同时把写回控制、非法标志等清零，方便观察。虽然 `instr_out=0` 是不支持的编码，但 `valid_out=0`，不应被后面当作真实非法指令。
 
@@ -191,11 +191,31 @@ illegal_out <= 1'b0;
 
 清除哪个流水级由后续控制器根据指令先后关系决定，不能把所有模块的 flush 永久接在一起，更不能随意清掉应该完成的较老指令。
 
-## 6. 第五步：保持分支不用再写赋值
+## 6. 第五步：沿用 IF/ID，逐项写保持
 
-第 3 节外框的保持分支已经写好：`else if(hold_in)begin` 中只保留注释即可。
+把下面片段放进 `else if(hold_in)begin` 内，替换“第 6 节”的待补注释。与现有 IF/ID 一样，让每个输出保存自己的旧值：
 
-这是上升沿触发的保存电路。**走到保持分支而没有给输出新值，就表示它们继续保存旧值**，不是清零，也不是输出断开。也可以逐项写 `pc_out <= pc_out` 这类自赋值，但本模块选择省略重复赋值。
+```verilog
+pc_out <= pc_out;
+instr_out <= instr_out;
+valid_out <= valid_out;
+rs1_addr_out <= rs1_addr_out;
+rs2_addr_out <= rs2_addr_out;
+rs1_data_out <= rs1_data_out;
+rs2_data_out <= rs2_data_out;
+rs1_used_out <= rs1_used_out;
+rs2_used_out <= rs2_used_out;
+rd_addr_out <= rd_addr_out;
+imm_out <= imm_out;
+alu_op_out <= alu_op_out;
+alu_src2_imm_out <= alu_src2_imm_out;
+reg_write_out <= reg_write_out;
+illegal_out <= illegal_out;
+```
+
+例如 `rs1_data_out <= rs1_data_out`，表示这个上升沿仍保存沿前的寄存器读值。**数据、编号和控制全部保持，不能只有 PC 留在 A，其他字段却接收 B。**
+
+在时钟块里，也可以用不赋值表示保持；当前实现选择与你的 IF/ID 相同的显式自赋值，方便逐项对照。
 
 本模块只有这一个时钟块驱动输出，不要再加组合块或 assign 驱动同一批输出。组合块漏赋值与这里的时钟保持是两种情况，不能混为一谈。
 
@@ -237,7 +257,7 @@ illegal_out <= illegal_in;
 
 也不要套 `if(!illegal_in)`：有效非法指令需要保留 `valid=1`、`illegal=1` 以及原 PC，供后面错误处理。现有 id_stage 已对这种指令关闭写回控制；id_ex 只保存整包输入，后级仍必须结合 valid 和错误状态决定是否允许副作用。
 
-到这里，文件应只有一份端口和一个时钟块：端口之后放第 3 节外框，第 4、5、7 节分别填进对应分支，第 6 节保持分支留注释，最后 `endmodule`。所有“待补”都已替换，不能把赋值片段放到 always 外，也不需要增加第二个 always。
+到这里，文件应只有一份端口和一个时钟块：端口之后放第 3 节外框，第 4、5、6、7 节分别填进复位、清除、保持、正常装入分支，最后 `endmodule`。所有“待补”都已替换，不能把赋值片段放到 always 外，也不需要增加第二个 always。
 
 ## 8. 一起走过 A、B 和暂停
 
@@ -318,7 +338,7 @@ used、寄存器编号、原机器码等信息当前即使尚未全用到，也�
 
 你先按第 2～7 节写好模块。助手负责创建和运行正式测试，不要求你编写 testbench；你需要能对照 A/B 例子解释预期。
 
-完成 `rtl/id_ex.v` 后，在项目根目录可用下面命令单独检查语法。**当前文件尚未建立，现在直接运行会提示缺少文件。**
+在项目根目录可用下面命令单独检查语法：
 
 ```bash
 cd /home/hhlong/zynq7020/risc-v-cpu
@@ -337,6 +357,17 @@ iverilog -g2005 -Wall -s id_ex -o /tmp/id_ex_compile.vvp rtl/id_ex.v
 
 检查要逐项识别 X/Z；已初始化、应该确定的字段出现未知值必须失败。未使用的寄存器读口可能本来就是 X，不能误说 id_ex 将它保存后就“计算错了”。正式测试需要设置超时。
 
-2026-12-08：本次交付为教学指南和 README 入口。已核对接口与现有 id_stage 输出对应，并将第 2～7 节片段重组为临时代码，完成 Verilog 编译检查；该检查不代表正式 RTL 独立行为通过或与 CPU 连接通过。未创建 `rtl/id_ex.v` 或正式测试文件，行为及连接验证待你编写模块后执行。
+2026-12-08：本次交付为教学指南和 README 入口。已核对接口与现有 id_stage 输出对应，并将第 2～7 节片段重组为临时代码，完成 Verilog 编译检查；该检查不代表正式 RTL 独立行为通过或与 CPU 连接通过。当时未创建 `rtl/id_ex.v` 或正式测试文件；下面记录后续实现的实际检查结果。
+
+2026-12-09：在你已写好的复位、清除和分支结构上，补齐了 15 项的显式保持及正常装入，去掉文件末尾误留的 Markdown 标记。没有改变端口或增加其他功能。独立测试 645 次检查通过；IF/ID + id_stage + id_ex 的连接测试 11 次检查通过，覆盖 A/B 同沿交接、保持期间寄存器写回、解除保持、无效位置、有效非法指令、清除优先于保持及同沿写回旁路采样。检查次数包含整包重复比较，不代表同样数量的功能种类。尚未接入执行级或完整 CPU。
+
+测试文件是 [tb_id_ex.v](../tb/tb_id_ex.v) 和 [tb_id_ex_chain.v](../tb/tb_id_ex_chain.v)。在项目根目录运行：
+
+```bash
+iverilog -g2005 -s tb_id_ex -o /tmp/tb_id_ex.vvp rtl/id_ex.v tb/tb_id_ex.v
+(cd /tmp && vvp /tmp/tb_id_ex.vvp)
+iverilog -g2005 -s tb_id_ex_chain -o /tmp/tb_id_ex_chain.vvp rtl/if_id.v rtl/id_stage.v rtl/decoder.v rtl/regfile.v rtl/imm_gen.v rtl/id_ex.v tb/tb_id_ex_chain.v
+(cd /tmp && vvp /tmp/tb_id_ex_chain.vvp)
+```
 
 完成本模块后，下一步是 `ex_stage.v`：根据保存的控制选择第二个操作数，调用已有 ALU 计算，并继续携带 PC、目的寄存器和写回控制。
